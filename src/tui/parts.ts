@@ -8,70 +8,70 @@ export const MEASURE = 100;
 
 /** Every spinner on screen shares this phase. */
 export function spinner(now: number): string {
-	return SPINNER[Math.floor(now / FRAME_MS) % SPINNER.length] ?? '⠋';
+  return SPINNER[Math.floor(now / FRAME_MS) % SPINNER.length] ?? '⠋';
 }
 
 export const sep: Seg = { t: ' · ', fg: 'ghost' };
 
 export function blank(): Line {
-	return { segs: [] };
+  return { segs: [] };
 }
 
 export function rule(columns: number): Line {
-	return { segs: [{ t: '─'.repeat(Math.max(0, columns)), fg: 'ghost' }] };
+  return { segs: [{ t: '─'.repeat(Math.max(0, columns)), fg: 'ghost' }] };
 }
 
 /** `NEEDS YOU  1`. */
 export function label(name: string, count?: number): Line {
-	const segs: Seg[] = [{ t: name, fg: 'faint' }];
-	if (count !== undefined) segs.push({ t: `  ${count}`, fg: 'dim' });
-	return { segs };
+  const segs: Seg[] = [{ t: name, fg: 'faint' }];
+  if (count !== undefined) segs.push({ t: `  ${count}`, fg: 'dim' });
+  return { segs };
 }
 
 /** `↑↓ move · enter open`: keys bold `dim`, words `faint`. */
 export function hint(pairs: Array<[string, string]>): Seg[] {
-	return pairs.flatMap(([key, word], index) => [
-		...(index > 0 ? [sep] : []),
-		{ t: key, fg: 'dim', b: true },
-		{ t: ` ${word}`, fg: 'faint' },
-	]);
+  return pairs.flatMap(([key, word], index) => [
+    ...(index > 0 ? [sep] : []),
+    { t: key, fg: 'dim', b: true },
+    { t: ` ${word}`, fg: 'faint' },
+  ]);
 }
 
 /** A command on a `surface` chip, one space of padding on each side. */
 export function chip(text: string): Seg {
-	return { t: ` ${text} `, fg: 'fg', bg: 'surface' };
+  return { t: ` ${text} `, fg: 'fg', bg: 'surface' };
 }
 
 /** `github · #142 alice`, in `faint` with a `ghost` dot. */
 export function origin(value: {
-	channel: string;
-	place: string | null;
-	author: string | null;
+  channel: string;
+  place: string | null;
+  author: string | null;
 }): Seg[] {
-	const segs: Seg[] = [{ t: value.channel, fg: 'faint' }];
-	const rest = [value.place, value.author].filter(Boolean).join(' ');
-	if (rest) segs.push(sep, { t: rest, fg: 'faint' });
-	return segs;
+  const segs: Seg[] = [{ t: value.channel, fg: 'faint' }];
+  const rest = [value.place, value.author].filter(Boolean).join(' ');
+  if (rest) segs.push(sep, { t: rest, fg: 'faint' });
+  return segs;
 }
 
 /** `12k tokens`: the number `fg`, the unit `faint`. */
 export function figure(value: string, unit: string): Seg[] {
-	return [
-		{ t: value, fg: 'fg' },
-		{ t: ` ${unit}`, fg: 'faint' },
-	];
+  return [
+    { t: value, fg: 'fg' },
+    { t: ` ${unit}`, fg: 'faint' },
+  ];
 }
 
 /** Collapses whitespace, for one-line previews. */
 export function oneLine(text: string): string {
-	return text.replaceAll(/\s+/g, ' ').trim();
+  return text.replaceAll(/\s+/g, ' ').trim();
 }
 
 /** Text shown in full: its line breaks kept, at most one blank line in a row. */
 export function paragraphs(text: string): string {
-	return text
-		.replaceAll(/\r\n?/g, '\n')
-		.replaceAll(/[^\S\n]+$/gm, '')
-		.replaceAll(/\n{3,}/g, '\n\n')
-		.trim();
+  return text
+    .replaceAll(/\r\n?/g, '\n')
+    .replaceAll(/[^\S\n]+$/gm, '')
+    .replaceAll(/\n{3,}/g, '\n\n')
+    .trim();
 }

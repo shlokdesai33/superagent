@@ -4,7 +4,7 @@ import { StartupError } from './setup.ts';
 // Applied in order; `PRAGMA user_version` counts how many have run. Never edit
 // one that has shipped: add a new one.
 const MIGRATIONS = [
-	`
+  `
 CREATE TABLE meta (
 	key   TEXT PRIMARY KEY,
 	value TEXT NOT NULL
@@ -163,8 +163,8 @@ CREATE TABLE model_calls (
 );
 CREATE INDEX model_calls_by_time ON model_calls (started_at);
 `,
-	'ALTER TABLE model_calls DROP COLUMN model;',
-	`
+  'ALTER TABLE model_calls DROP COLUMN model;',
+  `
 CREATE TABLE github_cursors (
 	key        TEXT PRIMARY KEY,
 	since      TEXT,
@@ -186,12 +186,12 @@ CREATE TABLE github_items (
 	updated_at TEXT NOT NULL
 );
 `,
-	`
+  `
 ALTER TABLE messages ADD COLUMN external_id TEXT;
 ALTER TABLE messages ADD COLUMN reply_to INTEGER REFERENCES events(id);
 `,
-	'ALTER TABLE github_cursors ADD COLUMN page INTEGER;',
-	`
+  'ALTER TABLE github_cursors ADD COLUMN page INTEGER;',
+  `
 CREATE TABLE watchdog_findings (
 	id           INTEGER PRIMARY KEY,
 	key          TEXT NOT NULL,
@@ -209,7 +209,7 @@ CREATE TABLE watchdog_findings (
 );
 CREATE UNIQUE INDEX watchdog_open ON watchdog_findings (key) WHERE state = 'open';
 `,
-	`
+  `
 ALTER TABLE tasks ADD COLUMN progress_calls INTEGER NOT NULL DEFAULT 0;
 -- Upgrading counts as a mark, so no running task is paused for earlier calls.
 UPDATE tasks SET progress_calls = model_calls;
@@ -221,58 +221,58 @@ ALTER TABLE questions ADD COLUMN asked_by TEXT NOT NULL DEFAULT 'worker';
 const ID_ALPHABET = 'abcdefghjkmnpqrstuvwxyz23456789';
 
 export function openDatabase(path: string): Database {
-	const db = new Database(path, { create: true, strict: true });
-	db.run('PRAGMA journal_mode = WAL');
-	db.run('PRAGMA synchronous = NORMAL');
-	db.run('PRAGMA foreign_keys = ON');
-	db.run('PRAGMA busy_timeout = 5000');
+  const db = new Database(path, { create: true, strict: true });
+  db.run('PRAGMA journal_mode = WAL');
+  db.run('PRAGMA synchronous = NORMAL');
+  db.run('PRAGMA foreign_keys = ON');
+  db.run('PRAGMA busy_timeout = 5000');
 
-	const applied =
-		db.query<{ user_version: number }, []>('PRAGMA user_version').get()
-			?.user_version ?? 0;
-	if (applied > MIGRATIONS.length) {
-		db.close();
-		throw new StartupError(
-			`${path} was written by a newer version of the agent (schema ${applied}, this version knows ${MIGRATIONS.length})`,
-		);
-	}
-	for (const [index, sql] of MIGRATIONS.entries()) {
-		if (index < applied) continue;
-		db.transaction(() => {
-			db.run(sql);
-			db.run(`PRAGMA user_version = ${index + 1}`);
-		})();
-	}
-	return db;
+  const applied =
+    db.query<{ user_version: number }, []>('PRAGMA user_version').get()
+      ?.user_version ?? 0;
+  if (applied > MIGRATIONS.length) {
+    db.close();
+    throw new StartupError(
+      `${path} was written by a newer version of the agent (schema ${applied}, this version knows ${MIGRATIONS.length})`,
+    );
+  }
+  for (const [index, sql] of MIGRATIONS.entries()) {
+    if (index < applied) continue;
+    db.transaction(() => {
+      db.run(sql);
+      db.run(`PRAGMA user_version = ${index + 1}`);
+    })();
+  }
+  return db;
 }
 
 /** Reads the agent ID from `meta`, creating it on first start. */
 export function loadAgentId(db: Database): string {
-	const existing = db
-		.query<{ value: string }, [string]>('SELECT value FROM meta WHERE key = ?')
-		.get('agent_id');
-	if (existing) return existing.value;
-	const id = `ag_${randomId(8)}`;
-	const insert = db.query<unknown, [string, string]>(
-		'INSERT INTO meta (key, value) VALUES (?, ?)',
-	);
-	db.transaction(() => {
-		insert.run('agent_id', id);
-		insert.run('created_at', String(Date.now()));
-	})();
-	return id;
+  const existing = db
+    .query<{ value: string }, [string]>('SELECT value FROM meta WHERE key = ?')
+    .get('agent_id');
+  if (existing) return existing.value;
+  const id = `ag_${randomId(8)}`;
+  const insert = db.query<unknown, [string, string]>(
+    'INSERT INTO meta (key, value) VALUES (?, ?)',
+  );
+  db.transaction(() => {
+    insert.run('agent_id', id);
+    insert.run('created_at', String(Date.now()));
+  })();
+  return id;
 }
 
 function randomId(length: number): string {
-	// Rejecting the top of the byte range keeps every character equally likely.
-	const limit = 256 - (256 % ID_ALPHABET.length);
-	let id = '';
-	while (id.length < length) {
-		for (const byte of crypto.getRandomValues(new Uint8Array(length))) {
-			if (byte < limit && id.length < length) {
-				id += ID_ALPHABET[byte % ID_ALPHABET.length];
-			}
-		}
-	}
-	return id;
+  // Rejecting the top of the byte range keeps every character equally likely.
+  const limit = 256 - (256 % ID_ALPHABET.length);
+  let id = '';
+  while (id.length < length) {
+    for (const byte of crypto.getRandomValues(new Uint8Array(length))) {
+      if (byte < limit && id.length < length) {
+        id += ID_ALPHABET[byte % ID_ALPHABET.length];
+      }
+    }
+  }
+  return id;
 }

@@ -2,11 +2,11 @@
 import { closeSync, openSync, readSync, statSync } from 'node:fs';
 import packageJson from '../package.json' with { type: 'json' };
 import {
-	type StartResult,
-	runningAgent,
-	startAgent,
-	stopAgent,
-	trimOutput,
+  type StartResult,
+  runningAgent,
+  startAgent,
+  stopAgent,
+  trimOutput,
 } from './background.ts';
 import { DaemonUnreachable, NOT_RUNNING } from './client.ts';
 import { runDaemon } from './daemon/main.ts';
@@ -39,245 +39,245 @@ const LOG_LINES = 100;
 const [command, ...rest] = Bun.argv.slice(2);
 
 try {
-	await main();
+  await main();
 } catch (error) {
-	if (!(error instanceof DaemonUnreachable)) throw error;
-	console.error(
-		error.kind === 'rejected'
-			? 'superagent is running a different version. Run `superagent restart`.'
-			: error.message,
-	);
-	process.exitCode = 1;
+  if (!(error instanceof DaemonUnreachable)) throw error;
+  console.error(
+    error.kind === 'rejected'
+      ? 'superagent is running a different version. Run `superagent restart`.'
+      : error.message,
+  );
+  process.exitCode = 1;
 }
 
 async function main(): Promise<void> {
-	switch (command) {
-		case undefined:
-			if (process.stdin.isTTY && process.stdout.isTTY) await terminalUi();
-			else await status(false);
-			break;
-		case '-h':
-		case '--help':
-			if (rest.length > 0) fail(`Unexpected argument: ${rest[0]}`);
-			else console.log(usage);
-			break;
-		case '-v':
-		case '--version':
-			if (rest.length > 0) fail(`Unexpected argument: ${rest[0]}`);
-			else console.log(packageJson.version);
-			break;
-		case 'start':
-			if (rest.length > 0) fail(`Unexpected argument: ${rest[0]}`);
-			else await start();
-			break;
-		case 'stop':
-			if (rest.length > 0) fail(`Unexpected argument: ${rest[0]}`);
-			else await stop();
-			break;
-		case 'restart':
-			if (rest.length > 0) fail(`Unexpected argument: ${rest[0]}`);
-			else {
-				await stop();
-				await start();
-			}
-			break;
-		case 'status': {
-			const unexpected = rest.find((arg) => arg !== '--json');
-			if (unexpected !== undefined) fail(`Unexpected argument: ${unexpected}`);
-			else await status(rest.includes('--json'));
-			break;
-		}
-		case 'logs': {
-			const unexpected = rest.find((arg) => arg !== '-f' && arg !== '--follow');
-			if (unexpected !== undefined) fail(`Unexpected argument: ${unexpected}`);
-			else await logs(rest.length > 0);
-			break;
-		}
-		case 'daemon': {
-			const unexpected = rest.find((arg) => arg !== '--script-channel');
-			if (unexpected !== undefined) fail(`Unexpected argument: ${unexpected}`);
-			else await daemon(rest.includes('--script-channel'));
-			break;
-		}
-		default:
-			fail(`Unknown command: ${command}`);
-	}
+  switch (command) {
+    case undefined:
+      if (process.stdin.isTTY && process.stdout.isTTY) await terminalUi();
+      else await status(false);
+      break;
+    case '-h':
+    case '--help':
+      if (rest.length > 0) fail(`Unexpected argument: ${rest[0]}`);
+      else console.log(usage);
+      break;
+    case '-v':
+    case '--version':
+      if (rest.length > 0) fail(`Unexpected argument: ${rest[0]}`);
+      else console.log(packageJson.version);
+      break;
+    case 'start':
+      if (rest.length > 0) fail(`Unexpected argument: ${rest[0]}`);
+      else await start();
+      break;
+    case 'stop':
+      if (rest.length > 0) fail(`Unexpected argument: ${rest[0]}`);
+      else await stop();
+      break;
+    case 'restart':
+      if (rest.length > 0) fail(`Unexpected argument: ${rest[0]}`);
+      else {
+        await stop();
+        await start();
+      }
+      break;
+    case 'status': {
+      const unexpected = rest.find((arg) => arg !== '--json');
+      if (unexpected !== undefined) fail(`Unexpected argument: ${unexpected}`);
+      else await status(rest.includes('--json'));
+      break;
+    }
+    case 'logs': {
+      const unexpected = rest.find((arg) => arg !== '-f' && arg !== '--follow');
+      if (unexpected !== undefined) fail(`Unexpected argument: ${unexpected}`);
+      else await logs(rest.length > 0);
+      break;
+    }
+    case 'daemon': {
+      const unexpected = rest.find((arg) => arg !== '--script-channel');
+      if (unexpected !== undefined) fail(`Unexpected argument: ${unexpected}`);
+      else await daemon(rest.includes('--script-channel'));
+      break;
+    }
+    default:
+      fail(`Unknown command: ${command}`);
+  }
 }
 
 async function terminalUi(): Promise<void> {
-	const started = await startAgent(dataPaths());
-	if (!started.ok) {
-		printStartFailure(started);
-		return;
-	}
-	await runTui();
-	const snapshot = await runningAgent();
-	if (snapshot) {
-		console.log(
-			`superagent is still running in the background${working(snapshot)}`,
-		);
-	}
+  const started = await startAgent(dataPaths());
+  if (!started.ok) {
+    printStartFailure(started);
+    return;
+  }
+  await runTui();
+  const snapshot = await runningAgent();
+  if (snapshot) {
+    console.log(
+      `superagent is still running in the background${working(snapshot)}`,
+    );
+  }
 }
 
 async function start(): Promise<void> {
-	const started = await startAgent(dataPaths());
-	if (!started.ok) {
-		printStartFailure(started);
-		return;
-	}
-	console.log(
-		started.started
-			? `Started superagent${working(started.snapshot)}`
-			: `superagent is already running${working(started.snapshot)}`,
-	);
+  const started = await startAgent(dataPaths());
+  if (!started.ok) {
+    printStartFailure(started);
+    return;
+  }
+  console.log(
+    started.started
+      ? `Started superagent${working(started.snapshot)}`
+      : `superagent is already running${working(started.snapshot)}`,
+  );
 }
 
 async function stop(): Promise<void> {
-	const paths = dataPaths();
-	let snapshot: Snapshot | null = null;
-	try {
-		snapshot = await runningAgent();
-	} catch (error) {
-		// Another version still answers, and stops like any other.
-		if (!(error instanceof DaemonUnreachable)) throw error;
-	}
-	const count = snapshot ? workingCount(snapshot) : 0;
-	if (!(await stopAgent(paths))) {
-		console.log("superagent isn't running.");
-		return;
-	}
-	console.log(
-		count === 0
-			? 'Stopped superagent.'
-			: `Stopped superagent. ${count === 1 ? '1 working task resumes' : `${count} working tasks resume`} on the next start.`,
-	);
+  const paths = dataPaths();
+  let snapshot: Snapshot | null = null;
+  try {
+    snapshot = await runningAgent();
+  } catch (error) {
+    // Another version still answers, and stops like any other.
+    if (!(error instanceof DaemonUnreachable)) throw error;
+  }
+  const count = snapshot ? workingCount(snapshot) : 0;
+  if (!(await stopAgent(paths))) {
+    console.log("superagent isn't running.");
+    return;
+  }
+  console.log(
+    count === 0
+      ? 'Stopped superagent.'
+      : `Stopped superagent. ${count === 1 ? '1 working task resumes' : `${count} working tasks resume`} on the next start.`,
+  );
 }
 
 async function daemon(scriptChannel: boolean): Promise<void> {
-	const paths = dataPaths();
-	if (Bun.env[BACKGROUND_ENV]) trimOutput(paths);
-	try {
-		await runDaemon({ scriptChannel });
-	} catch (error) {
-		if (!(error instanceof StartupError)) throw error;
-		console.error(error.message);
-		process.exitCode = 1;
-	}
+  const paths = dataPaths();
+  if (Bun.env[BACKGROUND_ENV]) trimOutput(paths);
+  try {
+    await runDaemon({ scriptChannel });
+  } catch (error) {
+    if (!(error instanceof StartupError)) throw error;
+    console.error(error.message);
+    process.exitCode = 1;
+  }
 }
 
 async function status(json: boolean): Promise<void> {
-	const snapshot = await runningAgent();
-	if (!snapshot) {
-		console.error(NOT_RUNNING);
-		process.exitCode = 1;
-		return;
-	}
-	console.log(
-		json ? JSON.stringify(snapshot, null, 2) : formatStatus(snapshot),
-	);
+  const snapshot = await runningAgent();
+  if (!snapshot) {
+    console.error(NOT_RUNNING);
+    process.exitCode = 1;
+    return;
+  }
+  console.log(
+    json ? JSON.stringify(snapshot, null, 2) : formatStatus(snapshot),
+  );
 }
 
 function printStartFailure(started: Exclude<StartResult, { ok: true }>): void {
-	console.error(`superagent couldn't start. ${started.cause}`);
-	if (started.fix) console.error(started.fix);
-	process.exitCode = 1;
+  console.error(`superagent couldn't start. ${started.cause}`);
+  if (started.fix) console.error(started.fix);
+  process.exitCode = 1;
 }
 
 function workingCount(snapshot: Snapshot): number {
-	return snapshot.tasks.filter((task) => task.status === 'working').length;
+  return snapshot.tasks.filter((task) => task.status === 'working').length;
 }
 
 /** ` · 2 tasks working`, or nothing when none are. */
 function working(snapshot: Snapshot): string {
-	const count = workingCount(snapshot);
-	if (count === 0) return '';
-	return count === 1 ? ' · 1 task working' : ` · ${count} tasks working`;
+  const count = workingCount(snapshot);
+  if (count === 0) return '';
+  return count === 1 ? ' · 1 task working' : ` · ${count} tasks working`;
 }
 
 /** The log's last lines, readable, then new ones as they come with `follow`. */
 async function logs(follow: boolean): Promise<void> {
-	const path = dataPaths().log;
-	let offset = 0;
-	let pending = '';
-	const read = (): void => {
-		let size: number;
-		try {
-			size = statSync(path).size;
-		} catch {
-			return;
-		}
-		// The log starts over at 10 MB.
-		if (size < offset) offset = 0;
-		if (size === offset) return;
-		const file = openSync(path, 'r');
-		try {
-			const bytes = Buffer.alloc(size - offset);
-			readSync(file, bytes, 0, bytes.length, offset);
-			offset = size;
-			const lines = (pending + bytes.toString('utf8')).split('\n');
-			pending = lines.pop() ?? '';
-			for (const line of lines) {
-				if (line.trim() !== '') console.log(readableLogLine(line));
-			}
-		} finally {
-			closeSync(file);
-		}
-	};
-	try {
-		const size = statSync(path).size;
-		// Start a little before the last lines, which are all that's shown.
-		offset = Math.max(0, size - LOG_LINES * 400);
-	} catch {
-		if (!follow) {
-			console.error("There's no log yet.");
-			process.exitCode = 1;
-			return;
-		}
-	}
-	if (offset > 0) {
-		// Skip to the first whole line.
-		const file = openSync(path, 'r');
-		const probe = Buffer.alloc(4096);
-		const length = readSync(file, probe, 0, probe.length, offset);
-		closeSync(file);
-		const newline = probe.subarray(0, length).indexOf('\n');
-		offset += newline + 1;
-	}
-	read();
-	if (!follow) return;
-	for (;;) {
-		// oxlint-disable-next-line eslint/no-await-in-loop
-		await Bun.sleep(500);
-		read();
-	}
+  const path = dataPaths().log;
+  let offset = 0;
+  let pending = '';
+  const read = (): void => {
+    let size: number;
+    try {
+      size = statSync(path).size;
+    } catch {
+      return;
+    }
+    // The log starts over at 10 MB.
+    if (size < offset) offset = 0;
+    if (size === offset) return;
+    const file = openSync(path, 'r');
+    try {
+      const bytes = Buffer.alloc(size - offset);
+      readSync(file, bytes, 0, bytes.length, offset);
+      offset = size;
+      const lines = (pending + bytes.toString('utf8')).split('\n');
+      pending = lines.pop() ?? '';
+      for (const line of lines) {
+        if (line.trim() !== '') console.log(readableLogLine(line));
+      }
+    } finally {
+      closeSync(file);
+    }
+  };
+  try {
+    const size = statSync(path).size;
+    // Start a little before the last lines, which are all that's shown.
+    offset = Math.max(0, size - LOG_LINES * 400);
+  } catch {
+    if (!follow) {
+      console.error("There's no log yet.");
+      process.exitCode = 1;
+      return;
+    }
+  }
+  if (offset > 0) {
+    // Skip to the first whole line.
+    const file = openSync(path, 'r');
+    const probe = Buffer.alloc(4096);
+    const length = readSync(file, probe, 0, probe.length, offset);
+    closeSync(file);
+    const newline = probe.subarray(0, length).indexOf('\n');
+    offset += newline + 1;
+  }
+  read();
+  if (!follow) return;
+  for (;;) {
+    // oxlint-disable-next-line eslint/no-await-in-loop
+    await Bun.sleep(500);
+    read();
+  }
 }
 
 /** `MM-DD HH:MM:SS level message key=value`, from one JSON log line. */
 function readableLogLine(line: string): string {
-	let entry: unknown;
-	try {
-		entry = JSON.parse(line);
-	} catch {
-		return line;
-	}
-	if (typeof entry !== 'object' || entry === null) return line;
-	const fields = Object.fromEntries(Object.entries(entry));
-	const { at, level, message } = fields;
-	delete fields.at;
-	delete fields.level;
-	delete fields.message;
-	const when = typeof at === 'string' ? new Date(at) : null;
-	const stamp =
-		when && !Number.isNaN(when.getTime())
-			? `${String(when.getMonth() + 1).padStart(2, '0')}-${String(when.getDate()).padStart(2, '0')} ${when.toTimeString().slice(0, 8)}`
-			: '';
-	const details = Object.entries(fields)
-		.map(([key, value]) => ` ${key}=${JSON.stringify(value)}`)
-		.join('');
-	return `${stamp} ${String(level).padEnd(5)} ${String(message)}${details}`;
+  let entry: unknown;
+  try {
+    entry = JSON.parse(line);
+  } catch {
+    return line;
+  }
+  if (typeof entry !== 'object' || entry === null) return line;
+  const fields = Object.fromEntries(Object.entries(entry));
+  const { at, level, message } = fields;
+  delete fields.at;
+  delete fields.level;
+  delete fields.message;
+  const when = typeof at === 'string' ? new Date(at) : null;
+  const stamp =
+    when && !Number.isNaN(when.getTime())
+      ? `${String(when.getMonth() + 1).padStart(2, '0')}-${String(when.getDate()).padStart(2, '0')} ${when.toTimeString().slice(0, 8)}`
+      : '';
+  const details = Object.entries(fields)
+    .map(([key, value]) => ` ${key}=${JSON.stringify(value)}`)
+    .join('');
+  return `${stamp} ${String(level).padEnd(5)} ${String(message)}${details}`;
 }
 
 function fail(message: string): void {
-	console.error(`${message}\n\n${usage}`);
-	process.exitCode = 1;
+  console.error(`${message}\n\n${usage}`);
+  process.exitCode = 1;
 }
